@@ -1,0 +1,57 @@
+# systemd unit for the SENSEX feed.
+#
+#   sudo cp gdfl-sensex.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now gdfl-sensex
+#   journalctl -u gdfl-sensex -f
+#
+# Expects the repository at /opt/gdfl-feed with a venv at /opt/gdfl-feed/.venv,
+# and credentials in /etc/gdfl-feed/sensex.env (chmod 600, owned by root).
+
+[Unit]
+Description=GDFL SENSEX feed (1-second ticks + 1-minute bars) to ClickHouse
+Documentation=https://github.com/OWNER/REPO
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=feed
+Group=feed
+WorkingDirectory=/opt/gdfl-feed
+
+# Credentials live outside the repository, readable only by root.
+EnvironmentFile=/etc/gdfl-feed/sensex.env
+Environment=TZ=Asia/Kolkata
+Environment=LOG_FORMAT=json
+Environment=DATA_DIR=/var/lib/gdfl-feed/sensex
+
+ExecStart=/opt/gdfl-feed/.venv/bin/gdfl-feed run \
+    --config "/opt/gdfl-feed/GDFL-sensex-WebSockets-1sec and 1min/config.yaml"
+
+# SIGINT triggers the graceful path: stop reading, flush both sinks, exit.
+KillSignal=SIGINT
+TimeoutStopSec=60
+
+Restart=always
+RestartSec=10s
+# Give up only if it fails repeatedly, so a bad API key does not spin forever.
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+# Hardening: the process needs the network, its data directory, and nothing else.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+ReadWritePaths=/var/lib/gdfl-feed/sensex
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=gdfl-sensex
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,41 @@
+# ── secrets ───────────────────────────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+
+# ── original unrefactored scripts (may contain live API keys) ─────────────────
+legacy/
+
+# ── captured market data ──────────────────────────────────────────────────────
+data/
+*.csv
+!tests/fixtures/*.csv
+
+# ── python ────────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.eggs/
+
+# ── tooling ───────────────────────────────────────────────────────────────────
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# ── logs ──────────────────────────────────────────────────────────────────────
+*.log
+logs/
+
+# ── os / editor ───────────────────────────────────────────────────────────────
+.DS_Store
+.idea/
+.vscode/

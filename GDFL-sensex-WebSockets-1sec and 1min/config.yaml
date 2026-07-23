@@ -1,0 +1,69 @@
+# SENSEX spot + BFO option chain.
+#
+# Safe to commit: every secret is referenced as ${VAR} and resolved from the
+# environment at load time. See .env.example for the variables involved.
+
+name: sensex
+
+feed:
+  url: ${GDFL_WS_URL}
+  verify_tls: ${GDFL_VERIFY_TLS:-true}
+  open_timeout: 20.0
+  recv_timeout: 5.0
+  request_timeout: 15.0
+  spot_probe_timeout: 15.0
+  subscribe_interval: 0.02
+  reconnect:
+    initial_seconds: 1.0
+    max_seconds: 60.0
+    multiplier: 2.0
+
+spot:
+  enabled: true
+  exchange: BSE_IDX
+  symbol: SENSEX
+  fallbacks:
+    - { exchange: BSE_IDX, symbol: BSE SENSEX }
+    - { exchange: BFO, symbol: SENSEX }
+
+options:
+  exchange: BFO
+  product: SENSEX
+  strike_radius: 1500  # SENSEX trades ~7x NIFTY, so a wider band in points
+  strike_step: 100     # SENSEX strike grid
+  expiry: nearest
+  max_symbols: 100
+
+clickhouse:
+  enabled: true
+  host: ${CLICKHOUSE_HOST:-localhost}
+  port: ${CLICKHOUSE_PORT:-8123}
+  username: ${CLICKHOUSE_USER:-default}
+  database: ${CLICKHOUSE_DATABASE:-default}
+  secure: ${CLICKHOUSE_SECURE:-false}
+  connect_timeout: 10.0
+  tables:
+    spot_tick: gdfl_sensex_spot_sec
+    option_tick: gdfl_sensex_options_sec
+    spot_bar: gdfl_sensex_spot_min
+    option_bar: gdfl_sensex_options_min
+  batch_rows: 500
+  batch_seconds: 2.0
+  max_buffered_rows: 200000
+  insert_retries: 3
+  retry_backoff:
+    initial_seconds: 1.0
+    max_seconds: 30.0
+    multiplier: 2.0
+
+csv:
+  enabled: true
+  directory: ${DATA_DIR:-./data}
+  prefix: sensex
+  rotate_daily: true
+  flush_seconds: 2.0
+
+runtime:
+  log_level: ${LOG_LEVEL:-INFO}
+  log_format: ${LOG_FORMAT:-text}
+  stats_interval_seconds: 60.0

@@ -1,0 +1,77 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "gdfl-feed"
+version = "1.0.0"
+description = "Production ingestion of Global Datafeeds (GDFL) index and option data into ClickHouse."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { file = "LICENSE" }
+keywords = ["clickhouse", "market-data", "websocket", "options", "nifty", "sensex"]
+classifiers = [
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Office/Business :: Financial :: Investment",
+]
+dependencies = [
+    "websockets>=12.0",
+    "clickhouse-connect>=0.7.0",
+    "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+    "ruff>=0.5",
+    "mypy>=1.10",
+    "types-PyYAML",
+]
+
+[project.scripts]
+gdfl-feed = "gdfl_feed.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/gdfl_feed"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "UP", "B", "SIM", "RUF", "ASYNC"]
+ignore = [
+    "E501",     # line length is enforced by the formatter
+    # Timeouts here come from configuration and are part of the client's API;
+    # pushing them to the caller via asyncio.timeout would only move the knob.
+    "ASYNC109",
+    # Sink.start/flush/close are optional lifecycle hooks whose no-op default is
+    # deliberate — a sink that needs neither setup nor teardown implements neither.
+    "B027",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests touch the filesystem synchronously inside async test functions; the
+# blocking is bounded, intentional, and simpler to read than an async shim.
+"tests/*" = ["ASYNC230", "ASYNC240"]
+
+[tool.mypy]
+python_version = "3.11"
+packages = ["gdfl_feed"]
+mypy_path = "src"
+strict = true
+warn_unreachable = true
+disallow_untyped_defs = true
+
+[[tool.mypy.overrides]]
+module = ["clickhouse_connect.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+asyncio_mode = "auto"
+addopts = "-q"

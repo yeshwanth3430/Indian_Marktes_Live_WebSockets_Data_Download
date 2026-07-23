@@ -1,0 +1,78 @@
+# NIFTY 50 spot + NFO option chain.
+#
+# Safe to commit: every secret is referenced as ${VAR} and resolved from the
+# environment at load time. See .env.example for the variables involved.
+
+name: nifty
+
+feed:
+  url: ${GDFL_WS_URL}
+  # Leave true in production. Only disable for a server with a self-signed cert,
+  # and understand that it removes protection against interception.
+  verify_tls: ${GDFL_VERIFY_TLS:-true}
+  open_timeout: 20.0        # seconds to establish the socket
+  recv_timeout: 5.0         # per-read timeout; drives idle detection
+  request_timeout: 15.0     # wait for AuthenticateResult / InstrumentsResult
+  spot_probe_timeout: 15.0  # wait for the first spot tick per candidate
+  subscribe_interval: 0.02  # pause between subscribe requests
+  reconnect:
+    initial_seconds: 1.0
+    max_seconds: 60.0
+    multiplier: 2.0
+
+spot:
+  enabled: true
+  exchange: NSE_IDX
+  symbol: NIFTY
+  # Tried in order if the primary yields no ticks; index naming varies by feed.
+  fallbacks:
+    - { exchange: NSE_IDX, symbol: NIFTY 50 }
+    - { exchange: NSE_IDX, symbol: NIFTY50 }
+    - { exchange: NFO, symbol: NIFTY }
+
+options:
+  exchange: NFO
+  product: NIFTY
+  strike_radius: 700   # points either side of spot
+  strike_step: 50      # NIFTY strike grid
+  expiry: nearest      # "nearest", or a fixed ISO date such as 2026-05-07
+  # Cap enforced by the GDFL subscription. When more contracts qualify, the ones
+  # nearest the money are kept.
+  max_symbols: 100
+
+clickhouse:
+  enabled: true
+  host: ${CLICKHOUSE_HOST:-localhost}
+  port: ${CLICKHOUSE_PORT:-8123}
+  username: ${CLICKHOUSE_USER:-default}
+  database: ${CLICKHOUSE_DATABASE:-default}
+  secure: ${CLICKHOUSE_SECURE:-false}
+  connect_timeout: 10.0
+  # Password comes from CLICKHOUSE_PASSWORD in the environment — never here.
+  tables:
+    spot_tick: gdfl_nifty_spot_sec
+    option_tick: gdfl_nifty_options_sec
+    spot_bar: gdfl_nifty_spot_min
+    option_bar: gdfl_nifty_options_min
+  # Insert sizing. ClickHouse wants few large inserts; these values keep parts
+  # manageable while bounding worst-case data loss to batch_seconds.
+  batch_rows: 500
+  batch_seconds: 2.0
+  max_buffered_rows: 200000  # memory ceiling if the database is unreachable
+  insert_retries: 3
+  retry_backoff:
+    initial_seconds: 1.0
+    max_seconds: 30.0
+    multiplier: 2.0
+
+csv:
+  enabled: true
+  directory: ${DATA_DIR:-./data}
+  prefix: nifty
+  rotate_daily: true
+  flush_seconds: 2.0
+
+runtime:
+  log_level: ${LOG_LEVEL:-INFO}
+  log_format: ${LOG_FORMAT:-text}
+  stats_interval_seconds: 60.0
