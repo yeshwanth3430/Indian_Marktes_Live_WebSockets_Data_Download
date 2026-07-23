@@ -205,6 +205,19 @@ comparison in [`legacy/README.md`](legacy/README.md). Behaviour differences from
 
 If a key was ever committed anywhere, rotate it — history is public once pushed.
 
+## Publishing this project
+
+It is self-contained, so it can become its own repository as-is:
+
+```bash
+git init -b main && git add -A && git commit -m "Initial commit"
+gh repo create <name> --public --source=. --remote=origin --push
+```
+
+`.gitignore`, `LICENSE` and `.github/workflows/ci.yml` (lint, types, tests on 3.11 and
+3.12, a gitleaks history scan and a Docker build) are already here — nothing needs
+adjusting first. Confirm `.env` is absent from `git status` before the first push.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
