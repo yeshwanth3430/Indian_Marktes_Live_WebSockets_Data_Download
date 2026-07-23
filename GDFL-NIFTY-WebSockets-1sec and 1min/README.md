@@ -1,75 +1,72 @@
 # GDFL NIFTY — WebSockets, 1-second + 1-minute
 
-Deployment folder for the **NIFTY 50** feed. Everything specific to NIFTY lives here;
-the ingestion engine itself is the shared [`gdfl_feed`](../src/gdfl_feed) package at the
-repository root, so a fix there applies to every index.
+Real-time ingestion of [Global Datafeeds](https://globaldatafeeds.in/) (GDFL) **NIFTY 50**
+spot and **NFO** option-chain data into ClickHouse, with an append-only CSV backup.
 
-| File | Purpose |
+This is a complete, self-contained project: engine, tests, schema, container and service
+files all live here. Nothing outside this folder is required to run it.
+
+One WebSocket session carries two resolutions for the same instruments:
+
+| Stream | GDFL subscription | Message | Dataset | ClickHouse table |
+| --- | --- | --- | --- | --- |
+| ~1-second ticks | `SubscribeRealtime` | `RealtimeResult` | `spot_tick` | `gdfl_nifty_spot_sec` |
+| | | | `option_tick` | `gdfl_nifty_options_sec` |
+| 1-minute bars | `SubscribeSnapshot` | `RealtimeSnapshotResult` | `spot_bar` | `gdfl_nifty_spot_min` |
+| | | | `option_bar` | `gdfl_nifty_options_min` |
+
+Ticks carry LTP, best bid/ask with sizes, open interest and VWAP; bars carry OHLC(V).
+Every record is also appended to `data/nifty_<dataset>_<date>.csv`.
+
+The option chain is chosen at startup: the live NIFTY spot level anchors a ±700 point
+strike window on the 50-point grid, nearest expiry, CE and PE, capped at 100 symbols.
+
+---
+
+## Quick start
+
+```bash
+make install                 # venv + package + dev tooling
+
+cp .env.example .env         # then fill in GDFL_API_KEY and GDFL_WS_URL
+$EDITOR .env
+
+./run.sh init-schema         # create the four ClickHouse tables
+./run.sh check               # validate config, database and disk
+./run.sh                     # stream until Ctrl-C
+```
+
+`make run`, `make schema` and `make verify` do the same from the Makefile.
+
+## Commands
+
+| Command | Purpose |
 | --- | --- |
-| `config.yaml` | Instruments, strike window, ClickHouse tables, batching |
-| `.env.example` | Credential template — copy to `../.env` and fill in |
-| `run.sh` | Start the feed, or run `check` / `init-schema` |
-| `schema.sql` | The four ClickHouse tables with NIFTY names, ready to paste |
-| `docker-compose.yml` | Feed + ClickHouse, containerised |
-| `gdfl-nifty.service` | systemd unit for a always-on server |
+| `./run.sh` | Stream until `SIGINT`/`SIGTERM`, flushing buffers on the way out |
+| `./run.sh init-schema` | Create the configured tables (`--dry-run` prints the DDL) |
+| `./run.sh check` | Validate config, probe ClickHouse, confirm tables and disk |
+| `./run.sh show-config` | Print resolved settings, credentials excluded |
 
-## What it records
+Useful flags: `./run.sh run --log-level DEBUG` to see every record, `--log-format json` for
+log shippers, `--env-file` to point at a dotenv other than `.env`.
 
-Spot **NIFTY** on `NSE_IDX` plus its **NFO** option chain — the nearest expiry, strikes
-within ±700 points of the live spot level, both CE and PE, capped at 100 symbols.
+## Configuration
 
-| Resolution | Datasets | ClickHouse table |
-| --- | --- | --- |
-| ~1-second ticks | `spot_tick` | `gdfl_nifty_spot_sec` |
-| | `option_tick` | `gdfl_nifty_options_sec` |
-| 1-minute bars | `spot_bar` | `gdfl_nifty_spot_min` |
-| | `option_bar` | `gdfl_nifty_options_min` |
+Two layers, and the split is deliberate:
 
-Every record is also appended to `data/nifty_<dataset>_<date>.csv` as a backup.
+- **`config.yaml`** — deployment shape: instruments, strike window, table names, batching.
+  Safe to commit.
+- **Environment** — everything secret or host-specific. Values are referenced from the YAML
+  as `${VAR}` or `${VAR:-default}` and resolved at load time.
 
-Writing into pre-existing tables is a matter of changing `clickhouse.tables` in
-`config.yaml` — hyphenated legacy names such as `gdfl-spot-sec` are valid.
+**Credentials are never read from YAML.** `GDFL_API_KEY` and `CLICKHOUSE_PASSWORD` are read
+straight from the environment, so no configuration file can leak one. See `.env.example`;
+`.env` is git-ignored.
 
-## Running it
+Configuration is validated up front — a bad table name, an unparseable expiry, or a missing
+API key fails at startup with a specific message, not at 09:15 on the first tick.
 
-```bash
-cd ..                          # repository root
-make install                   # once: venv + package
-cp .env.example .env           # once: fill in GDFL_API_KEY and GDFL_WS_URL
-cd - >/dev/null
-
-./run.sh init-schema           # create the four ClickHouse tables
-./run.sh check                 # validate config, database and disk
-./run.sh                       # stream until Ctrl-C
-```
-
-Add `--log-level DEBUG` to see every record as it is stored:
-
-```bash
-./run.sh run --log-level DEBUG
-```
-
-### Docker
-
-```bash
-docker compose up -d
-docker compose logs -f nifty-feed
-```
-
-### systemd
-
-```bash
-sudo cp gdfl-nifty.service /etc/systemd/system/
-sudo systemctl daemon-reload && sudo systemctl enable --now gdfl-nifty
-journalctl -u gdfl-nifty -f
-```
-
-Put the credentials in `/etc/gdfl-feed/nifty.env` (`chmod 600`, owned by root), never in
-this folder.
-
-## Tuning
-
-The settings you are most likely to change, all in `config.yaml`:
+### What you are most likely to change
 
 | Setting | Default | Notes |
 | --- | --- | --- |
@@ -79,17 +76,136 @@ The settings you are most likely to change, all in `config.yaml`:
 | `options.max_symbols` | `100` | Subscription cap; contracts nearest the money win |
 | `clickhouse.batch_rows` | `500` | Larger batches, fewer parts |
 | `clickhouse.batch_seconds` | `2.0` | Also the worst-case data loss on a hard kill |
+| `csv.rotate_daily` | `true` | One file per dataset per day |
 | `runtime.stats_interval_seconds` | `60` | Throughput logging cadence |
 
-Widening the strike window past `max_symbols` does not add contracts — it only shifts
-which ones are dropped. Raise both together.
+Widening the strike window past `max_symbols` does not add contracts — it only shifts which
+ones are dropped. Raise both together.
 
-## Notes
+## Storage
 
-- The strike window is anchored to the live spot level at startup. Restart the feed if the
-  index moves far enough that the window no longer covers the money.
-- Before the market opens there is no spot tick, so the window is centred on the middle of
-  the listed chain instead and a warning is logged.
-- `SIGINT`/`SIGTERM` flush both sinks before exit, so restarts cost no data.
+### ClickHouse
 
-Full documentation, architecture and operational behaviour: [`../README.md`](../README.md).
+The DDL in [`schema/`](schema/) is the source of truth for table structure; `schema.sql` is
+the same DDL with this project's table names already substituted, regenerated by
+`make render-schema` and checked in CI so it cannot go stale. All statements are
+`CREATE TABLE IF NOT EXISTS` — applying the schema to a populated database is a no-op.
+
+- Tick tables are `MergeTree`, partitioned monthly.
+- Bar tables are `ReplacingMergeTree`: the feed re-sends the developing minute, so each
+  minute collapses to one final bar. Add `FINAL` to a query when you need the deduplicated
+  view before the background merge runs.
+- `time_date` is **naive IST wall-clock time**, matching the existing tables and every
+  downstream query. `ingested_at` is server-filled, so the gap between the two is the
+  end-to-end ingestion lag.
+
+Writes are batched. ClickHouse creates a part per insert, and a part per tick across a
+hundred instruments exhausts the merge scheduler within minutes (`TOO_MANY_PARTS`); rows
+accumulate until `batch_rows` or `batch_seconds` is reached, whichever comes first. The
+driver is synchronous, so inserts run in a worker thread and never block the socket reader.
+
+Pointing this at pre-existing tables is a matter of setting `clickhouse.tables` to their
+names — hyphenated legacy names such as `gdfl-spot-sec` are valid and quoted correctly.
+
+### CSV
+
+Every record also lands in `data/nifty_<dataset>_<date>.csv`, opened for **append** and
+flushed on a timer. This is the safety net: if ClickHouse is down, the session is still on
+disk and can be backfilled. A market session cannot be replayed; a database can.
+
+## Operations
+
+| Failure | Behaviour |
+| --- | --- |
+| Feed disconnects | Reconnect with exponential backoff, re-authenticate, replay every subscription |
+| API key rejected | Fail fast — retrying will never succeed |
+| ClickHouse unreachable at startup | Log and continue CSV-only |
+| Insert fails | Retry with backoff and a fresh client; after the last attempt, drop the batch and say so — the rows are in CSV |
+| Buffer hits `max_buffered_rows` | Shed the oldest rows rather than exhaust memory |
+| `SIGINT` / `SIGTERM` | Stop reading, flush both sinks, exit 0 |
+
+Throughput, per-sink counters and dropped-row counts are logged every
+`runtime.stats_interval_seconds` and again at shutdown.
+
+Two things to know about the strike window: it is anchored at startup, so restart the feed
+if NIFTY moves far enough that the window no longer covers the money; and before the market
+opens there is no spot tick, so the window centres on the middle of the listed chain
+instead and logs a warning.
+
+### Docker
+
+```bash
+docker compose up -d
+docker compose logs -f nifty-feed
+```
+
+The image runs as a non-root user, sets `TZ=Asia/Kolkata` so daily rotation follows the
+Indian trading day, and defaults to JSON logs. Mount `/data` to keep CSV backups.
+
+### systemd
+
+```bash
+sudo cp gdfl-nifty.service /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now gdfl-nifty
+journalctl -u gdfl-nifty -f
+```
+
+The unit expects the project at `/opt/gdfl-nifty-feed` and credentials in
+`/etc/gdfl-feed/nifty.env` (`chmod 600`, owned by root) — never in this folder. It stops
+with `SIGINT` and allows 60s so the sinks flush.
+
+## Development
+
+```bash
+make check    # ruff + mypy (strict) + pytest
+make test
+make format
+```
+
+The layers are separated so the parts worth testing are testable without a live feed:
+
+```
+config.py       load and validate YAML + environment
+protocol.py     GDFL wire format: requests and field decoding
+client.py       socket, authentication, subscriptions, reconnect
+instruments.py  expiry and option-chain selection (pure functions)
+normalize.py    GDFL messages → typed records
+models.py       datasets, column order, records
+sinks/          ClickHouse (batched) and CSV (rotating), behind one interface
+pipeline.py     startup order, dispatch, shutdown, statistics
+schema.py       render and apply the DDL
+cli.py          argument parsing and commands
+```
+
+## Notes for anyone migrating from the original script
+
+Behaviour differences from `gdfl_nifty-1sec and 1min_final.py`:
+
+- **Column names and order are unchanged**, so existing tables and queries keep working.
+- Inserts are batched rather than one-per-tick.
+- CSV files append instead of truncating, so a restart mid-session no longer erases the
+  morning's data.
+- When `max_symbols` binds, the contracts nearest the money are kept. Truncating a
+  strike-sorted list — the original behaviour — kept only the deepest out-of-the-money
+  calls and dropped everything liquid.
+- Expiry selection could return `None` through a fall-through path and silently subscribe
+  to nothing; it now always returns a usable expiry or reports why it cannot.
+- The Zerodha instrument-dump lookup is gone. Expiry comes from the GDFL instrument master,
+  or from `options.expiry` when you need to pin one.
+
+## Security
+
+- No credentials in the repository. `.gitignore` covers `.env`, `data/` and `*.csv`.
+- The API key is stripped from logged URLs.
+- Table names from configuration are validated and quoted before reaching the server.
+- `feed.verify_tls` defaults to true. Disable it only for a server with a self-signed
+  certificate, and only knowing it removes protection against interception.
+
+If a key was ever committed anywhere, rotate it — history is public once pushed.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
+
+Not affiliated with Global Datafeeds. A GDFL subscription and its entitlements are required;
+what you can subscribe to is set by your plan.

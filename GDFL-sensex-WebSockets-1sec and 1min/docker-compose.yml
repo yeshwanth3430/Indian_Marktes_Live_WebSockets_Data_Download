@@ -1,27 +1,23 @@
 # SENSEX feed, with a local ClickHouse for development.
 #
+#   cp .env.example .env && $EDITOR .env
 #   docker compose up -d
 #   docker compose logs -f sensex-feed
 #
-# Point CLICKHOUSE_HOST at an existing server and remove the clickhouse service
-# to run the feed alone.
+# To use an existing ClickHouse server, point CLICKHOUSE_HOST at it in .env and
+# delete the clickhouse service and its depends_on below.
 
 name: gdfl-sensex
 
 services:
   sensex-feed:
     build:
-      context: ..
-      dockerfile: Dockerfile
-    image: gdfl-feed:latest
+      context: .
+    image: gdfl-sensex-feed:latest
     container_name: gdfl-sensex-feed
     restart: unless-stopped
-    command:
-      - run
-      - --config
-      - /app/GDFL-sensex-WebSockets-1sec and 1min/config.yaml
     env_file:
-      - ../.env
+      - .env
     environment:
       CLICKHOUSE_HOST: clickhouse
       CLICKHOUSE_PORT: 8123
@@ -36,7 +32,7 @@ services:
 
   clickhouse:
     image: clickhouse/clickhouse-server:24.8-alpine
-    container_name: gdfl-clickhouse
+    container_name: gdfl-sensex-clickhouse
     restart: unless-stopped
     environment:
       CLICKHOUSE_USER: ${CLICKHOUSE_USER:-default}
@@ -44,8 +40,9 @@ services:
       CLICKHOUSE_DB: ${CLICKHOUSE_DATABASE:-default}
       CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
     ports:
-      - "127.0.0.1:8123:8123"  # bound to localhost only
-      - "127.0.0.1:9000:9000"
+      # Different host port so both projects can run side by side.
+      - "127.0.0.1:8124:8123"
+      - "127.0.0.1:9001:9000"
     ulimits:
       nofile: { soft: 262144, hard: 262144 }
     volumes:

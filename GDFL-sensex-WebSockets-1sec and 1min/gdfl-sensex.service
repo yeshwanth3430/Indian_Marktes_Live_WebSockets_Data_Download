@@ -5,7 +5,7 @@
 #   sudo systemctl enable --now gdfl-sensex
 #   journalctl -u gdfl-sensex -f
 #
-# Expects the repository at /opt/gdfl-feed with a venv at /opt/gdfl-feed/.venv,
+# Expects the project at /opt/gdfl-sensex-feed with a venv at .venv inside it,
 # and credentials in /etc/gdfl-feed/sensex.env (chmod 600, owned by root).
 
 [Unit]
@@ -18,7 +18,7 @@ Wants=network-online.target
 Type=simple
 User=feed
 Group=feed
-WorkingDirectory=/opt/gdfl-feed
+WorkingDirectory=/opt/gdfl-sensex-feed
 
 # Credentials live outside the repository, readable only by root.
 EnvironmentFile=/etc/gdfl-feed/sensex.env
@@ -26,8 +26,8 @@ Environment=TZ=Asia/Kolkata
 Environment=LOG_FORMAT=json
 Environment=DATA_DIR=/var/lib/gdfl-feed/sensex
 
-ExecStart=/opt/gdfl-feed/.venv/bin/gdfl-feed run \
-    --config "/opt/gdfl-feed/GDFL-sensex-WebSockets-1sec and 1min/config.yaml"
+ExecStart=/opt/gdfl-sensex-feed/.venv/bin/gdfl-feed run \
+    --config /opt/gdfl-sensex-feed/config.yaml
 
 # SIGINT triggers the graceful path: stop reading, flush both sinks, exit.
 KillSignal=SIGINT

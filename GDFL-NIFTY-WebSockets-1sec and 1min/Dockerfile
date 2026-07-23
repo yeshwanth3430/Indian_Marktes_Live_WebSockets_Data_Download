@@ -27,15 +27,10 @@ RUN apt-get update \
 COPY --from=builder /dist/*.whl /tmp/
 RUN pip install --no-cache-dir /tmp/*.whl && rm /tmp/*.whl
 
-# Deployment profiles and DDL are read at runtime, so they stay outside the
-# wheel. JSON form because the folder names contain spaces.
+# Config and DDL are read at runtime, so they stay outside the wheel.
 WORKDIR /app
+COPY config.yaml ./config.yaml
 COPY schema ./schema
-COPY ["GDFL-NIFTY-WebSockets-1sec and 1min", "./GDFL-NIFTY-WebSockets-1sec and 1min"]
-COPY ["GDFL-sensex-WebSockets-1sec and 1min", "./GDFL-sensex-WebSockets-1sec and 1min"]
-
-# Each compose file selects its own profile; this is the default.
-ENV GDFL_CONFIG="/app/GDFL-NIFTY-WebSockets-1sec and 1min/config.yaml"
 
 RUN mkdir -p /data && chown -R feed:feed /data /app
 USER feed
@@ -43,7 +38,7 @@ VOLUME ["/data"]
 
 # Fails the container if the config or DDL templates stop being valid.
 HEALTHCHECK --interval=60s --timeout=15s --start-period=20s --retries=3 \
-    CMD gdfl-feed check --config "$GDFL_CONFIG" || exit 1
+    CMD gdfl-feed check --config config.yaml || exit 1
 
 ENTRYPOINT ["gdfl-feed"]
-CMD ["run", "--config", "/app/GDFL-NIFTY-WebSockets-1sec and 1min/config.yaml"]
+CMD ["run", "--config", "config.yaml"]

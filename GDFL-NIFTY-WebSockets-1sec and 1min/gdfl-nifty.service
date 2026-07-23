@@ -5,7 +5,7 @@
 #   sudo systemctl enable --now gdfl-nifty
 #   journalctl -u gdfl-nifty -f
 #
-# Expects the repository at /opt/gdfl-feed with a venv at /opt/gdfl-feed/.venv,
+# Expects the project at /opt/gdfl-nifty-feed with a venv at .venv inside it,
 # and credentials in /etc/gdfl-feed/nifty.env (chmod 600, owned by root).
 
 [Unit]
@@ -18,7 +18,7 @@ Wants=network-online.target
 Type=simple
 User=feed
 Group=feed
-WorkingDirectory=/opt/gdfl-feed
+WorkingDirectory=/opt/gdfl-nifty-feed
 
 # Credentials live outside the repository, readable only by root.
 EnvironmentFile=/etc/gdfl-feed/nifty.env
@@ -26,8 +26,8 @@ Environment=TZ=Asia/Kolkata
 Environment=LOG_FORMAT=json
 Environment=DATA_DIR=/var/lib/gdfl-feed/nifty
 
-ExecStart=/opt/gdfl-feed/.venv/bin/gdfl-feed run \
-    --config "/opt/gdfl-feed/GDFL-NIFTY-WebSockets-1sec and 1min/config.yaml"
+ExecStart=/opt/gdfl-nifty-feed/.venv/bin/gdfl-feed run \
+    --config /opt/gdfl-nifty-feed/config.yaml
 
 # SIGINT triggers the graceful path: stop reading, flush both sinks, exit.
 KillSignal=SIGINT

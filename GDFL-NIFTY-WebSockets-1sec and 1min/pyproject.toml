@@ -3,13 +3,13 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "gdfl-feed"
+name = "gdfl-nifty-feed"
 version = "1.0.0"
-description = "Production ingestion of Global Datafeeds (GDFL) index and option data into ClickHouse."
+description = "Production ingestion of Global Datafeeds NIFTY spot and NFO option data into ClickHouse."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { file = "LICENSE" }
-keywords = ["clickhouse", "market-data", "websocket", "options", "nifty", "sensex"]
+keywords = ["clickhouse", "market-data", "websocket", "options", "nifty"]
 classifiers = [
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",

@@ -1,27 +1,23 @@
 # NIFTY feed, with a local ClickHouse for development.
 #
+#   cp .env.example .env && $EDITOR .env
 #   docker compose up -d
 #   docker compose logs -f nifty-feed
 #
-# Point CLICKHOUSE_HOST at an existing server and remove the clickhouse service
-# to run the feed alone.
+# To use an existing ClickHouse server, point CLICKHOUSE_HOST at it in .env and
+# delete the clickhouse service and its depends_on below.
 
 name: gdfl-nifty
 
 services:
   nifty-feed:
     build:
-      context: ..
-      dockerfile: Dockerfile
-    image: gdfl-feed:latest
+      context: .
+    image: gdfl-nifty-feed:latest
     container_name: gdfl-nifty-feed
     restart: unless-stopped
-    command:
-      - run
-      - --config
-      - /app/GDFL-NIFTY-WebSockets-1sec and 1min/config.yaml
     env_file:
-      - ../.env
+      - .env
     environment:
       CLICKHOUSE_HOST: clickhouse
       CLICKHOUSE_PORT: 8123
@@ -36,7 +32,7 @@ services:
 
   clickhouse:
     image: clickhouse/clickhouse-server:24.8-alpine
-    container_name: gdfl-clickhouse
+    container_name: gdfl-nifty-clickhouse
     restart: unless-stopped
     environment:
       CLICKHOUSE_USER: ${CLICKHOUSE_USER:-default}

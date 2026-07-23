@@ -42,19 +42,25 @@ jobs:
       - name: Test
         run: pytest
 
-      - name: Validate every deployment profile
-        # Config must parse and the DDL must render for each index. Placeholder
-        # credentials are enough: no command here contacts a server.
+      - name: Validate the deployment profile
+        # Config must parse and the DDL must render. Placeholder credentials are
+        # enough: neither command contacts a server.
         env:
           GDFL_API_KEY: ci-placeholder
           GDFL_WS_URL: ws://ci.invalid:4000/
         run: |
-          for config in */config.yaml; do
-            echo "::group::$config"
-            gdfl-feed show-config --config "$config" --env-file /dev/null
-            gdfl-feed init-schema --config "$config" --env-file /dev/null --dry-run > /dev/null
-            echo "::endgroup::"
-          done
+          gdfl-feed show-config --config config.yaml --env-file /dev/null
+          gdfl-feed init-schema --config config.yaml --env-file /dev/null --dry-run > /dev/null
+
+      - name: Confirm schema.sql is up to date
+        # schema.sql is generated from config.yaml; a stale copy means the DDL
+        # shipped for operators no longer matches the tables the feed writes to.
+        env:
+          GDFL_API_KEY: ci-placeholder
+          GDFL_WS_URL: ws://ci.invalid:4000/
+        run: |
+          make render-schema
+          git diff --exit-code schema.sql
 
   secrets:
     runs-on: ubuntu-latest

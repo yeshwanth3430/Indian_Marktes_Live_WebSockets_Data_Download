@@ -1,13 +1,11 @@
 """Command-line interface.
 
-Each index has a deployment folder holding its ``config.yaml``::
+    gdfl-feed run         --config config.yaml   # stream until stopped
+    gdfl-feed init-schema --config config.yaml   # create the ClickHouse tables
+    gdfl-feed check       --config config.yaml   # validate config + links
+    gdfl-feed show-config --config config.yaml   # print resolved settings
 
-    gdfl-feed run         --config "GDFL-NIFTY-WebSockets-1sec and 1min/config.yaml"
-    gdfl-feed init-schema --config "<folder>/config.yaml"   # create the tables
-    gdfl-feed check       --config "<folder>/config.yaml"   # validate config + links
-    gdfl-feed show-config --config "<folder>/config.yaml"   # print resolved settings
-
-Those folders also provide a ``run.sh`` wrapper that fills in the path.
+``./run.sh`` wraps these and fills in the config path.
 """
 
 from __future__ import annotations
