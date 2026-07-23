@@ -6,9 +6,6 @@
 *.key
 credentials.json
 
-# ── original unrefactored scripts (may contain live API keys) ─────────────────
-legacy/
-
 # ── captured market data ──────────────────────────────────────────────────────
 data/
 *.csv

@@ -50,6 +50,7 @@ Dockerfile             non-root image, IST timezone, JSON logs
 docker-compose.yml     feed + ClickHouse
 *.service              systemd unit with graceful SIGINT shutdown
 Makefile               install, lint, test, schema, run
+legacy/                the original script, for reference only
 ```
 
 ## Credentials
@@ -74,9 +75,10 @@ Docker build), so nothing needs adjusting first.
 
 ## History
 
-`legacy/` holds the two original standalone scripts these projects replace. It is
-git-ignored, because such files commonly carry a live API key. Each project's README lists
-the behaviour differences from its original script.
+Each project keeps the standalone script it replaced in its own `legacy/` folder, for
+reference only — nothing runs or imports it. Their credential constants are masked
+placeholders, which is why they are safe to commit; do not paste real values back in.
+Each `legacy/README.md` lists the behaviour differences that affect recorded data.
 
 ## License
 

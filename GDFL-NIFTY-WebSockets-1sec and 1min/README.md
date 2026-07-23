@@ -179,7 +179,9 @@ cli.py          argument parsing and commands
 
 ## Notes for anyone migrating from the original script
 
-Behaviour differences from `gdfl_nifty-1sec and 1min_final.py`:
+The original script is kept in [`legacy/`](legacy/) for reference, with a fuller
+comparison in [`legacy/README.md`](legacy/README.md). Behaviour differences from
+`gdfl_nifty-1sec and 1min_final.py`:
 
 - **Column names and order are unchanged**, so existing tables and queries keep working.
 - Inserts are batched rather than one-per-tick.
