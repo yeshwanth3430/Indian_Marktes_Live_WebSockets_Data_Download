@@ -1,0 +1,5 @@
+# Runtime dependencies for the pure/offline parts. The authoritative list lives
+# in pyproject.toml. A live capture additionally needs the `live` extra:
+#     pip install -e ".[live]"
+pandas>=2.0
+pyarrow>=14.0

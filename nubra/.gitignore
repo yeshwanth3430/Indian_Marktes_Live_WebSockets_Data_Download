@@ -1,0 +1,39 @@
+# ── secrets ───────────────────────────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+
+# ── Nubra SDK auth cache — holds LIVE session tokens, never commit ─────────────
+auth_data.db
+auth_data.db-shm
+auth_data.db-wal
+*.db
+*.db-shm
+*.db-wal
+
+# ── captured market data ──────────────────────────────────────────────────────
+*.parquet
+*.parquet.tmp
+data/
+# keep any small parquet test fixtures if added later
+!tests/fixtures/*.parquet
+
+# ── python ────────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+
+# ── tooling ───────────────────────────────────────────────────────────────────
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+
+# ── os / editor ───────────────────────────────────────────────────────────────
+.DS_Store
+.idea/
+.vscode/
